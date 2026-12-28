@@ -30,7 +30,7 @@ Future:
 # ============================================================
 # IMPORTS
 # ============================================================
-
+print("APP STARTED", flush=True)
 import os
 import sys
 import tempfile

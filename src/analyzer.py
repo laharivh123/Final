@@ -21,7 +21,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.join(BASE_DIR, ".env")
 
 # Load environment variables from src/.env
-load_dotenv(ENV_PATH, override=True)
+load_dotenv(ENV_PATH)
 
 # Read the API key
 api_key = os.getenv("GROQ_API_KEY")

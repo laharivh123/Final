@@ -11,11 +11,30 @@ import math
 from pathlib import Path
 
 MODEL_PATH = Path(__file__).resolve().parent.parent / "local_model"
-
+'''
 model = SentenceTransformer(
     str(MODEL_PATH),
     local_files_only=True
-)
+)'''
+
+import streamlit as st
+from sentence_transformers import SentenceTransformer
+from pathlib import Path
+
+MODEL_PATH = Path(__file__).resolve().parent.parent / "local_model"
+
+@st.cache_resource
+def load_model():
+    return SentenceTransformer(
+        str(MODEL_PATH),
+        local_files_only=True,
+        device="cpu"
+    )
+
+def get_code_embedding(text):
+    model = load_model()
+    embedding = model.encode(text)
+    return embedding.tolist()
 
 
 def get_code_embedding(text):
@@ -145,3 +164,8 @@ if __name__ == "__main__":
         results = find_similar("load data from file", embeddings, top_k=3)
         for r in results:
             print(f"  [{r['similarity']:.4f}] {r['type']} {r['name']} (line {r['line']})")
+
+
+
+
+
