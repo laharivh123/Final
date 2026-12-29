@@ -1,3 +1,4 @@
+
 streamlit
 networkx
 matplotlib
@@ -10,3 +11,4 @@ GitPython
 python-louvain
 pytest
 tree-sitter-language-pack
+torch==2.11.0+cpu
