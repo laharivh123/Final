@@ -170,42 +170,7 @@ def render_ai_analysis():
         st.info("Load a repository and generate its architecture snapshots using the GitHub Repository Input in the sidebar.")
         return
 
-   
-snapshots = list(get_snapshots(repository_id=repository_id) or [])
-
-# Use the database as the source of truth.
-# Do not filter saved snapshots using temporary session IDs.
-if len(snapshots) < 2:
-    repository_path = st.session_state.get("evolution_repo_path")
-    repository_url = (
-        st.session_state.get("evolution_repo_url")
-        or st.session_state.get("repository_url")
-        or st.session_state.get("selected_repo_url")
-    )
-
-    if repository_path and repository_url:
-        try:
-            from architecture_model.github_evolution_pipeline import analyze_recent_commits
-
-            with st.spinner("Restoring architecture snapshots..."):
-                analyze_recent_commits(
-                    repository_path=str(repository_path),
-                    repository_url=str(repository_url),
-                    limit=5,
-                )
-
-            repository_id = _resolve_repository_id()
-
-            if repository_id is not None:
-                snapshots = list(
-                    get_snapshots(repository_id=repository_id) or []
-                )
-
-            st.success("Architecture snapshot history refreshed.")
-
-        except Exception as error:
-            st.warning(f"Snapshot recovery failed: {error}")
-
+    snapshots = list(get_snapshots(repository_id=repository_id) or [])
 
     # When the user requested a specific commit batch (for example, 15 commits),
     # keep AI Analysis aligned with that exact batch instead of mixing it with
@@ -413,15 +378,105 @@ if len(snapshots) < 2:
         )
         st.info(f"{total} structural change(s) detected." if total else "No structural changes detected.")
 
-    if st.button("🤖 Analyze Architecture", key="run_ai_analysis"):
+    
+st.subheader("Ask about this architecture evolution")
+
+user_question = st.text_area(
+    "What would you like the AI to analyze?",
+    value=(
+        "Analyze the architectural evolution, explain the important "
+        "changes, identify risks, and suggest practical improvements."
+    ),
+    height=110,
+    key="ai_analysis_user_question",
+    help="Your question is sent together with the evidence from the two selected snapshots."
+)
+
+if st.button("🤖 Analyze Architecture", key="run_ai_analysis", type="primary"):
+
+    if not user_question.strip():
+        st.warning("Please enter your analysis question.")
+    else:
         architecture_data = _build_ai_input(
-            old_snapshot, new_snapshot, old_components, new_components,
-            old_relationships, new_relationships, comparison
+            old_snapshot,
+            new_snapshot,
+            old_components,
+            new_components,
+            old_relationships,
+            new_relationships,
+            comparison
         )
-        with st.spinner("Analyzing the selected snapshot comparison..."):
-            try:
-                result = analyze_architecture(architecture_data)
-                st.subheader("AI Architecture Analysis")
-                st.markdown(result)
-            except Exception as error:
-                st.error(f"AI analysis failed: {error}")
+
+        try:
+            import os
+            import json
+            from groq import Groq
+
+            api_key = os.getenv("GROQ_API_KEY")
+
+            if not api_key:
+                st.error(
+                    "GROQ_API_KEY is missing. "
+                    "Set your API key and restart Streamlit."
+                )
+            else:
+                prompt = f"""
+You are an expert software architecture analyst.
+
+Analyze the architecture evidence provided below
+and answer the user's question.
+
+USER QUESTION:
+{user_question.strip()}
+
+ARCHITECTURE EVIDENCE:
+{json.dumps(architecture_data, indent=2, ensure_ascii=False, default=str)}
+
+Instructions:
+1. Use only the supplied architecture evidence.
+2. Explain the changes between older and newer snapshots.
+3. Identify added, removed and modified components.
+4. Explain dependency changes.
+5. Identify possible architectural risks.
+6. Suggest practical improvements.
+7. Do not invent components or relationships.
+8. Clearly distinguish facts from assumptions.
+9. Use simple technical language.
+"""
+
+                with st.spinner("AI is analyzing your architecture..."):
+
+                    client = Groq(api_key=api_key)
+
+                    response = client.chat.completions.create(
+                        model="llama-3.3-70b-versatile",
+                        messages=[
+                            {
+                                "role": "system",
+                                "content": (
+                                    "You are a precise software architecture "
+                                    "analysis assistant. Answer using the "
+                                    "provided evidence."
+                                )
+                            },
+                            {
+                                "role": "user",
+                                "content": prompt
+                            }
+                        ],
+                        temperature=0.2,
+                        max_tokens=1800
+                    )
+
+                    result = response.choices[0].message.content
+
+                if result and result.strip():
+                    st.subheader("AI Architecture Analysis")
+                    st.markdown(result)
+                else:
+                    st.warning("AI returned an empty response. Try again.")
+
+        except Exception as error:
+            st.error(
+                f"AI analysis failed: {type(error).__name__}: {error}"
+            )
