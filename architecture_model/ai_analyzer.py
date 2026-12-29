@@ -5,7 +5,7 @@ from typing import Any
 from groq import Groq
 
 
-MODEL_NAME = "openai/gpt-oss-120b"
+MODEL_NAME = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
 
 def _get_client() -> Groq:
@@ -74,7 +74,7 @@ Selected architecture evidence (JSON):
             },
             {"role": "user", "content": prompt},
         ],
-        temperature=0.2,
-        max_tokens=1800,
+        reasoning_effort="low",
+        max_completion_tokens=1800,
     )
     return response.choices[0].message.content or ""
