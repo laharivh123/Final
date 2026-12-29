@@ -11,4 +11,4 @@ GitPython
 python-louvain
 pytest
 tree-sitter-language-pack
-torch==2.11.0+cpu
+torch==2.16.0
