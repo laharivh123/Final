@@ -18,6 +18,30 @@ model = SentenceTransformer(
 )'''
 
 import streamlit as st
+from pathlib import Path
+
+MODEL_PATH = Path(__file__).resolve().parent.parent / "local_model"
+
+@st.cache_resource(show_spinner="Loading semantic model...")
+def load_model():
+    from sentence_transformers import SentenceTransformer
+
+    return SentenceTransformer(
+        str(MODEL_PATH),
+        device="cpu",
+        local_files_only=True
+    )
+
+def get_code_embedding(text):
+    model = load_model()
+    embedding = model.encode(
+        text,
+        convert_to_numpy=True,
+        show_progress_bar=False
+    )
+    return embedding.tolist()
+
+import streamlit as st
 from sentence_transformers import SentenceTransformer
 from pathlib import Path
 
